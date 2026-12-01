@@ -180,6 +180,7 @@ fun ImageToPdfScreen(
                                 },
                                 enabled = !uiState.isBusy,
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
@@ -188,13 +189,19 @@ fun ImageToPdfScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Görsel Ekle")
+                                Text(
+                                    text = "Görsel Ekle",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             Button(
                                 onClick = { savePdfLauncher.launch("Gorsellerden_PDF.pdf") },
                                 enabled = uiState.images.isNotEmpty() && !uiState.isBusy,
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
@@ -203,7 +210,12 @@ fun ImageToPdfScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("PDF Oluştur")
+                                Text(
+                                    text = "PDF Oluştur",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }

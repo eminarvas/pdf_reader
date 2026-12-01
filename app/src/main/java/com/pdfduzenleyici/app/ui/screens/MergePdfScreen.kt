@@ -152,6 +152,7 @@ fun MergePdfScreen(
                                 onClick = { selectPdfsLauncher.launch(arrayOf("application/pdf")) },
                                 enabled = !uiState.isBusy,
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
@@ -160,7 +161,12 @@ fun MergePdfScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("PDF Ekle")
+                                Text(
+                                    text = "PDF Ekle",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
 
                             Button(
@@ -169,6 +175,7 @@ fun MergePdfScreen(
                                 },
                                 enabled = uiState.items.size >= 2 && !uiState.isBusy,
                                 shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
@@ -177,7 +184,12 @@ fun MergePdfScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Birleştir ve Kaydet")
+                                Text(
+                                    text = "Birleştir",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }

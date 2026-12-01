@@ -39,7 +39,8 @@ data class DrawStroke(
     val id: String,
     val points: List<NormalizedPoint>,
     val colorArgb: Int,
-    val strokeWidthPt: Float
+    val strokeWidthPt: Float,
+    val isHighlighter: Boolean = false
 )
 
 data class TextAnnotationItem(
@@ -48,19 +49,45 @@ data class TextAnnotationItem(
     val y: Float,
     val text: String,
     val colorArgb: Int,
-    val fontSizePt: Float
+    val fontSizePt: Float,
+    val hasWhiteBackground: Boolean = false
 )
 
-sealed interface AnnotationAction {
-    data class StrokeAdded(val strokeId: String) : AnnotationAction
-    data class TextAdded(val textId: String) : AnnotationAction
-}
+data class SavedSignatureData(
+    val strokes: List<List<NormalizedPoint>>,
+    val aspectRatio: Float
+)
+
+data class SignatureOverlayItem(
+    val id: String,
+    val centerX: Float,
+    val centerY: Float,
+    val widthNormalized: Float,
+    val aspectRatio: Float,
+    val colorArgb: Int,
+    val strokeWidthPt: Float = 2.2f,
+    val strokes: List<List<NormalizedPoint>>
+)
+
+data class PageSnapshot(
+    val strokes: List<DrawStroke> = emptyList(),
+    val texts: List<TextAnnotationItem> = emptyList(),
+    val signatures: List<SignatureOverlayItem> = emptyList()
+)
 
 data class PageAnnotationState(
     val strokes: List<DrawStroke> = emptyList(),
     val texts: List<TextAnnotationItem> = emptyList(),
-    val history: List<AnnotationAction> = emptyList()
+    val signatures: List<SignatureOverlayItem> = emptyList(),
+    val undoStack: List<PageSnapshot> = emptyList(),
+    val redoStack: List<PageSnapshot> = emptyList()
 ) {
     val hasChanges: Boolean
-        get() = strokes.isNotEmpty() || texts.isNotEmpty()
+        get() = strokes.isNotEmpty() || texts.isNotEmpty() || signatures.isNotEmpty()
+
+    fun toSnapshot(): PageSnapshot = PageSnapshot(
+        strokes = strokes,
+        texts = texts,
+        signatures = signatures
+    )
 }

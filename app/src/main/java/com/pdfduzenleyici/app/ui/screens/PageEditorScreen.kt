@@ -226,25 +226,26 @@ fun PageEditorScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    TextButton(
-                                        onClick = {
-                                            if (uiState.selectedCount == uiState.pages.size) {
-                                                editorViewModel.clearSelection()
-                                            } else {
-                                                editorViewModel.selectAll()
-                                            }
+                                TextButton(
+                                    onClick = {
+                                        if (uiState.selectedCount == uiState.pages.size) {
+                                            editorViewModel.clearSelection()
+                                        } else {
+                                            editorViewModel.selectAll()
+                                        }
+                                    },
+                                    enabled = !uiState.isSaving,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (uiState.selectedCount == uiState.pages.size) {
+                                            "Seçimi Kaldır"
+                                        } else {
+                                            "Tümünü Seç"
                                         },
-                                        enabled = !uiState.isSaving
-                                    ) {
-                                        Text(
-                                            if (uiState.selectedCount == uiState.pages.size) {
-                                                "Seçimi Kaldır"
-                                            } else {
-                                                "Tümünü Seç"
-                                            }
-                                        )
-                                    }
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -252,15 +253,19 @@ fun PageEditorScreen(
                                         onClick = { editorViewModel.rotateSelected90() },
                                         enabled = uiState.selectedCount > 0 && !uiState.isSaving,
                                         shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.RotateRight,
                                             contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("90° Döndür")
+                                        Text(
+                                            text = "90° Döndür",
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
 
                                     OutlinedButton(
@@ -273,16 +278,20 @@ fun PageEditorScreen(
                                         },
                                         enabled = uiState.selectedCount > 0 && !uiState.isSaving,
                                         shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.DeleteOutline,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Sil")
+                                        Text(
+                                            text = "Sil",
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
                             }
@@ -300,6 +309,7 @@ fun PageEditorScreen(
                                     },
                                     enabled = uiState.selectedCount > 0 && !uiState.isSaving,
                                     shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -308,7 +318,12 @@ fun PageEditorScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Seçilileri Ayır")
+                                    Text(
+                                        text = "Seçilileri Ayır",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
 
                                 Button(
@@ -319,6 +334,7 @@ fun PageEditorScreen(
                                     },
                                     enabled = uiState.pages.isNotEmpty() && !uiState.isSaving,
                                     shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
@@ -327,7 +343,12 @@ fun PageEditorScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("PDF Kaydet")
+                                    Text(
+                                        text = "PDF Kaydet",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

@@ -19,6 +19,7 @@ import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +30,6 @@ import java.io.IOException
 object PdfBoxOperations {
 
     suspend fun readPageCount(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {
-        // Önce hızlı yerleşik PdfRenderer ile dene
         runCatching {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
                 PdfRenderer(pfd).use { renderer ->
@@ -38,7 +38,6 @@ object PdfBoxOperations {
             }
         }
 
-        // Fallback: geçici dosya üzerinden oku
         val tempFile = UriFileHelper.copyUriToTempFile(context, uri, "cnt_", ".pdf")
         try {
             runCatching {
@@ -56,9 +55,6 @@ object PdfBoxOperations {
         }
     }
 
-    /**
-     * Seçilen birden fazla PDF dosyasını belirtilen sırayla birleştirip hedef URI'ye kaydeder.
-     */
     suspend fun mergePdfs(
         context: Context,
         sourceUris: List<Uri>,
@@ -94,10 +90,6 @@ object PdfBoxOperations {
         }
     }
 
-    /**
-     * Sayfa yönetimi işlemlerini (90° döndürme, sayfa silme veya yalnızca seçili sayfaları ayırma)
-     * işleyip hedef URI'ye yeni PDF olarak kaydeder.
-     */
     suspend fun saveEditedPages(
         context: Context,
         sourceUri: Uri,
@@ -133,9 +125,6 @@ object PdfBoxOperations {
         }
     }
 
-    /**
-     * Seçilen JPG/PNG görselleri A4 sayfa oranına sığdırarak tek bir PDF belgesine dönüştürür.
-     */
     suspend fun convertImagesToPdf(
         context: Context,
         imageUris: List<Uri>,
@@ -160,7 +149,6 @@ object PdfBoxOperations {
                     maxDimension = 2200
                 ) ?: throw IOException("Görsel okunamadı.")
 
-                // Şeffaf PNG arka planlarını temiz beyaz zemine aktar
                 val opaqueBitmap = Bitmap.createBitmap(
                     decoded.width,
                     decoded.height,
@@ -203,9 +191,8 @@ object PdfBoxOperations {
     }
 
     /**
-     * Sayfalar üzerine eklenen serbest çizim/imza vektörlerini ve metinleri,
-     * ekranın sol-üst orijinli koordinatlarından PDFBox'ın sol-alt orijinli
-     * koordinat sistemine dönüştürerek işler ve yeni PDF olarak kaydeder.
+     * Çizim, fosforlu kalem (yarı saydam), kayıtlı vektörel imza ve beyaz zeminli/renkli metinleri
+     * ekran koordinatlarından PDFBox'ın sol-alt orijinli koordinat sistemine dönüştürerek işler.
      */
     suspend fun saveAnnotatedPdf(
         context: Context,
@@ -231,7 +218,6 @@ object PdfBoxOperations {
                     val rawH = box.height
                     val rotation = ((page.rotation % 360) + 360) % 360
 
-                    // Görsel (ekranda görünen) genişlik/yükseklik ve sol-alt orijin dönüşüm matrisi
                     val visualW: Float
                     val visualH: Float
                     val viewMatrix: Matrix
@@ -259,6 +245,15 @@ object PdfBoxOperations {
                         }
                     }
 
+                    val opaqueState = PDExtendedGraphicsState().apply {
+                        setStrokingAlphaConstant(1.0f)
+                        setNonStrokingAlphaConstant(1.0f)
+                    }
+                    val highlighterState = PDExtendedGraphicsState().apply {
+                        setStrokingAlphaConstant(0.35f)
+                        setNonStrokingAlphaConstant(0.35f)
+                    }
+
                     PDPageContentStream(
                         document,
                         page,
@@ -268,13 +263,22 @@ object PdfBoxOperations {
                     ).use { contentStream ->
                         contentStream.saveGraphicsState()
                         contentStream.transform(viewMatrix)
+                        contentStream.setLineCapStyle(1)
+                        contentStream.setLineJoinStyle(1)
 
-                        // 1. Serbest çizim ve imzaları çiz
-                        contentStream.setLineCapStyle(1)  // Yuvarlak uç
-                        contentStream.setLineJoinStyle(1) // Yuvarlak köşe birleşimi
+                        var activeHighlightAlpha = false
+                        contentStream.setGraphicsStateParameters(opaqueState)
 
+                        // 1. Kalem ve Fosforlu Çizimler
                         for (stroke in pageState.strokes) {
                             if (stroke.points.isEmpty()) continue
+                            if (stroke.isHighlighter != activeHighlightAlpha) {
+                                activeHighlightAlpha = stroke.isHighlighter
+                                contentStream.setGraphicsStateParameters(
+                                    if (activeHighlightAlpha) highlighterState else opaqueState
+                                )
+                            }
+
                             val r = Color.red(stroke.colorArgb) / 255f
                             val g = Color.green(stroke.colorArgb) / 255f
                             val b = Color.blue(stroke.colorArgb) / 255f
@@ -292,15 +296,56 @@ object PdfBoxOperations {
                             } else {
                                 for (i in 1 until stroke.points.size) {
                                     val pt = stroke.points[i]
-                                    val pdfX = pt.x * visualW
-                                    val pdfY = (1f - pt.y) * visualH
-                                    contentStream.lineTo(pdfX, pdfY)
+                                    contentStream.lineTo(
+                                        pt.x * visualW,
+                                        (1f - pt.y) * visualH
+                                    )
                                 }
                             }
                             contentStream.stroke()
                         }
 
-                        // 2. Metinleri sol-alt orijinli PDF koordinatlarına yerleştir
+                        if (activeHighlightAlpha) {
+                            activeHighlightAlpha = false
+                            contentStream.setGraphicsStateParameters(opaqueState)
+                        }
+
+                        // 2. Yerleştirilen Kayıtlı İmzalar (Vektörel)
+                        for (sig in pageState.signatures) {
+                            val sigW = sig.widthNormalized.coerceIn(0.05f, 0.95f) * visualW
+                            val sigH = sigW / sig.aspectRatio.coerceAtLeast(0.25f)
+                            val leftX = (sig.centerX * visualW) - (sigW / 2f)
+                            val topY = ((1f - sig.centerY) * visualH) + (sigH / 2f)
+
+                            val r = Color.red(sig.colorArgb) / 255f
+                            val g = Color.green(sig.colorArgb) / 255f
+                            val b = Color.blue(sig.colorArgb) / 255f
+
+                            contentStream.setStrokingColor(r, g, b)
+                            contentStream.setLineWidth(sig.strokeWidthPt.coerceAtLeast(0.8f))
+
+                            for (poly in sig.strokes) {
+                                if (poly.isEmpty()) continue
+                                val p0 = poly.first()
+                                val sx = leftX + p0.x * sigW
+                                val sy = topY - p0.y * sigH
+                                contentStream.moveTo(sx, sy)
+                                if (poly.size == 1) {
+                                    contentStream.lineTo(sx + 0.15f, sy + 0.15f)
+                                } else {
+                                    for (k in 1 until poly.size) {
+                                        val pk = poly[k]
+                                        contentStream.lineTo(
+                                            leftX + pk.x * sigW,
+                                            topY - pk.y * sigH
+                                        )
+                                    }
+                                }
+                                contentStream.stroke()
+                            }
+                        }
+
+                        // 3. Metinler (İsteğe Bağlı Beyaz Zemin + Tam Konumlandırma)
                         if (fontHolder != null && pageState.texts.isNotEmpty()) {
                             for (textItem in pageState.texts) {
                                 if (textItem.text.isBlank()) continue
@@ -308,25 +353,48 @@ object PdfBoxOperations {
                                 val g = Color.green(textItem.colorArgb) / 255f
                                 val b = Color.blue(textItem.colorArgb) / 255f
                                 val fontSize = textItem.fontSizePt.coerceIn(6f, 96f)
-                                val lineHeight = fontSize * 1.25f
+                                val lineHeight = fontSize * 1.30f
 
                                 val basePdfX = textItem.x * visualW
                                 val basePdfY = (1f - textItem.y) * visualH
 
-                                val lines = textItem.text.lines()
-                                lines.forEachIndexed { lineIdx, rawLine ->
-                                    val preparedText = if (fontHolder.supportsUnicode) {
+                                val preparedLines = textItem.text.lines().map { rawLine ->
+                                    if (fontHolder.supportsUnicode) {
                                         rawLine
                                     } else {
                                         sanitizeAsciiFallback(rawLine)
                                     }
-                                    if (preparedText.isNotEmpty()) {
+                                }
+
+                                if (textItem.hasWhiteBackground && preparedLines.isNotEmpty()) {
+                                    val maxLineWidthPt = preparedLines.maxOf { line ->
+                                        measurePdfTextWidth(fontHolder.font, line, fontSize)
+                                    }.coerceAtLeast(fontSize * 0.5f)
+
+                                    val padX = fontSize * 0.30f
+                                    val padY = fontSize * 0.22f
+                                    val topBoxY = basePdfY + (fontSize * 0.85f) + padY
+                                    val bottomBoxY =
+                                        basePdfY - ((preparedLines.size - 1) * lineHeight) - (fontSize * 0.24f) - padY
+
+                                    contentStream.setNonStrokingColor(1f, 1f, 1f)
+                                    contentStream.addRect(
+                                        basePdfX - padX,
+                                        bottomBoxY,
+                                        maxLineWidthPt + padX * 2f,
+                                        (topBoxY - bottomBoxY).coerceAtLeast(fontSize)
+                                    )
+                                    contentStream.fill()
+                                }
+
+                                preparedLines.forEachIndexed { lineIdx, lineText ->
+                                    if (lineText.isNotEmpty()) {
                                         val lineY = basePdfY - (lineIdx * lineHeight)
                                         contentStream.beginText()
                                         contentStream.setFont(fontHolder.font, fontSize)
                                         contentStream.setNonStrokingColor(r, g, b)
                                         contentStream.newLineAtOffset(basePdfX, lineY)
-                                        contentStream.showText(preparedText)
+                                        contentStream.showText(lineText)
                                         contentStream.endText()
                                     }
                                 }
@@ -346,6 +414,13 @@ object PdfBoxOperations {
         } finally {
             tempInput.delete()
         }
+    }
+
+    private fun measurePdfTextWidth(font: PDFont, text: String, fontSize: Float): Float {
+        if (text.isEmpty()) return 0f
+        return runCatching {
+            (font.getStringWidth(text) / 1000f) * fontSize
+        }.getOrDefault(text.length * fontSize * 0.55f)
     }
 
     private data class LoadedPdfFont(
