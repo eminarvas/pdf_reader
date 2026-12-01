@@ -185,7 +185,7 @@ object PdfBoxOperations {
                     val drawX = (a4Width - drawW) / 2f
                     val drawY = (a4Height - drawH) / 2f
 
-                    val pdImage = JPEGFactory.createFromBitmap(document, opaqueBitmap, 0.90f)
+                    val pdImage = JPEGFactory.createFromImage(document, opaqueBitmap, 0.90f)
                     PDPageContentStream(document, page).use { contentStream ->
                         contentStream.drawImage(pdImage, drawX, drawY, drawW, drawH)
                     }
